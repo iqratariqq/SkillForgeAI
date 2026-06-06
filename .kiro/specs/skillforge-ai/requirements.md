@@ -21,7 +21,7 @@ The MVP targets a hackathon delivery timeline and scopes to core role-based flow
 - **AI_Evaluator**: The OpenAI GPT-4o-based component that scores submissions against rubrics
 - **Skill_Passport**: A per-submission artifact displaying verified scores, feedback, and metadata, accessible via a unique public URL
 - **Auth_Service**: The authentication component handling JWT access tokens (24-hour expiry), refresh tokens (7-day expiry), and email/password login
-- **Refresh_Token**: A long-lived token (7-day expiry) used to obtain a new JWT access token without requiring the user to re-authenticate
+- **Refresh_Token**: A long-lived token (7-day expiry) used to obtain a new JWT access token without requiring the user to re-authenticate; stored in Redis with a TTL of 7 days keyed by userId
 - **Task_Scheduler**: The server-side cron job that polls for deadline-triggered Task status transitions every minute and replays missed transitions on server restart
 - **File_Processor**: The server-side component that extracts text from PDF/DOCX files using pdf-parse/mammoth, or prepares image files (PNG/JPG) as image_url inputs for GPT-4o vision evaluation
 - **Registration_Window**: The time period during which Students may register for a Task
@@ -48,10 +48,11 @@ The MVP targets a hackathon delivery timeline and scopes to core role-based flow
 3. WHEN a visitor registers as a Company, THE Auth_Service SHALL create the account in a pending-approval state, return a message indicating the account is awaiting admin approval, and NOT issue a JWT access token or Refresh_Token.
 4. IF a user submits a registration form with an email that is already registered, THEN THE Auth_Service SHALL return a descriptive error message indicating the email is already in use without creating a duplicate account.
 5. IF a user provides a password shorter than 8 characters or longer than 64 characters during registration, THEN THE Auth_Service SHALL return a validation error before creating the account.
-6. WHEN an authenticated user presents a valid Refresh_Token, THE Auth_Service SHALL issue a new JWT access token valid for 24 hours without requiring the user to re-enter credentials.
+6. WHEN an authenticated user presents a valid Refresh_Token, THE Auth_Service SHALL verify the token against the Redis store, issue a new JWT access token valid for 24 hours, and reset the Refresh_Token TTL to 7 days in Redis.
 7. WHEN a JWT access token that has passed its 24-hour expiry is used on a protected route and no valid Refresh_Token is presented, THE Auth_Service SHALL reject the request with a 401 response.
 8. IF an unauthenticated user attempts to access a protected route, THEN THE Auth_Service SHALL return a 401 response and redirect the user to the login page without exposing the protected resource.
 9. IF a Company user whose account is in pending-approval state attempts to log in, THEN THE Auth_Service SHALL reject the login attempt, return a descriptive error indicating the account is pending approval, and NOT issue a JWT access token or Refresh_Token.
+10. WHEN an authenticated user logs out, THE Auth_Service SHALL delete the user's Refresh_Token from Redis immediately, invalidating any further refresh attempts.
 
 ---
 
@@ -143,7 +144,8 @@ The MVP targets a hackathon delivery timeline and scopes to core role-based flow
 1. WHEN a Student navigates to the task discovery page, THE Platform SHALL display all Tasks with a status of Open, including title, company name, field/category, and registration deadline, sorted in ascending order by registration deadline.
 2. WHERE a Student provides a field/category filter, THE Platform SHALL display only the Tasks whose field/category exactly matches the selected Fixed_Category value.
 3. WHEN a Student views a Task detail page, THE Platform SHALL display the task title, description, field/category, submission type, registration deadline, submission deadline, and Rubric criterion names without revealing criterion weights.
-4. WHEN a Student registers for a Task during the Registration_Window, THE Platform SHALL record the registration and display the submission form to the Student during the Submission_Window.
+4. WHEN a Student registers for a Task during the Registration_Window, THE Platform SHALL record the registration and display an active Submit button on the Task detail page to that Student during the Submission_Window.
+4a. WHEN a Student who is NOT registered for a Task views the Task detail page, THE Platform SHALL display the Submit button in a disabled state with a label indicating registration is required to submit.
 5. IF a Student attempts to register for a Task whose status is not Open, THEN THE Platform SHALL return an error indicating the task is not open for registration and leave all existing registrations unchanged.
 6. IF a Student attempts to register for a Task after the registration deadline has passed, THEN THE Platform SHALL return an error indicating the registration deadline has passed and leave all existing registrations unchanged.
 7. IF a Student attempts to register for a Task the Student is already registered for, THEN THE Platform SHALL return an error indicating the Student is already registered and leave all existing registrations unchanged.

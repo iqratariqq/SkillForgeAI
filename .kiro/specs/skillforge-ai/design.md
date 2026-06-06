@@ -15,11 +15,12 @@ SkillForge AI is a single-codebase MERN application that connects companies post
 | Frontend | React 18, Vite, React Router v6, TanStack Query, Axios, Tailwind CSS |
 | Backend | Node.js 20, Express 5, Mongoose 8 |
 | Database | MongoDB Atlas |
+| Cache / Token Store | Redis (refresh token storage with TTL) |
 | AI | OpenAI GPT-4o (text + vision) |
 | File Storage | Cloudinary |
 | Email | Nodemailer + Gmail SMTP |
 | Scheduling | node-cron (server-side) |
-| Auth | JWT (24h access token) + Refresh Token (7d, httpOnly cookie) |
+| Auth | JWT (24h access token) + Refresh Token (7d, Redis-backed, httpOnly cookie) |
 
 ---
 
@@ -77,19 +78,20 @@ Both packages share a monorepo root. No separate frontend deployments — one Re
 TanStack Query `useInfiniteQuery` with cursor-based pagination. Each page fetches 10 items. Intersection Observer triggers next page fetch when sentinel div enters viewport.
 
 **Token Refresh Flow:**
-Axios request interceptor checks if access token is expired before each request. If expired, silently calls `POST /api/auth/refresh` using the httpOnly refresh token cookie. On success, retries the original request with the new access token. On failure (refresh token also expired), redirects to `/login`.
+Axios request interceptor checks if access token is expired before each request. If expired, silently calls `POST /api/auth/refresh` using the httpOnly refresh token cookie. The server validates the token against Redis (`GET refresh:<userId>`), and if valid, issues a new access token and resets the Redis TTL to 7 days. On failure (refresh token missing or expired in Redis), redirects to `/login`.
 
 ---
 
 ### 1.2 Backend Architecture
 
-**Stack:** Node.js 20, Express 5, Mongoose 8, node-cron, Multer, pdf-parse, mammoth, nanoid, bcryptjs, jsonwebtoken, nodemailer
+**Stack:** Node.js 20, Express 5, Mongoose 8, node-cron, Multer, pdf-parse, mammoth, nanoid, bcryptjs, jsonwebtoken, nodemailer, ioredis
 
 **Folder Structure:**
 ```
 server/
 ├── config/
 │   ├── db.js              # MongoDB connection
+│   ├── redis.js           # ioredis client init
 │   ├── cloudinary.js      # Cloudinary SDK init
 │   └── mailer.js          # Nodemailer Gmail SMTP transporter
 ├── middleware/
@@ -237,9 +239,10 @@ The `evaluator.service.js` only depends on the `AIProvider` interface. Swapping 
 ```javascript
 // server.js startup sequence:
 1. Connect to MongoDB
-2. Run catchUpTransitions()   ← executes all missed transitions immediately
-3. Start Express server
-4. Start node-cron job (every minute)
+2. Connect to Redis
+3. Run catchUpTransitions()   ← executes all missed transitions immediately
+4. Start Express server
+5. Start node-cron job (every minute)
 
 // catchUpTransitions():
 - Query: Open tasks where registrationDeadline < now  → transition to In Progress
@@ -256,6 +259,7 @@ This ensures no transition is permanently missed regardless of server downtime d
 | Service | Purpose | SDK/Library |
 |---|---|---|
 | MongoDB Atlas | Primary database | mongoose |
+| Redis | Refresh token store (TTL-backed) | ioredis |
 | Cloudinary | File + image storage | cloudinary v2 |
 | OpenAI API | GPT-4o evaluation + vision | openai (official SDK) |
 | Gmail SMTP | Transactional email | nodemailer |
@@ -754,11 +758,11 @@ Response 200:
   },
   refreshTokenHash: {
     type: String,
-    default: null             // bcryptjs hash of refresh token, cleared on logout
+    default: null             // NOT USED — refresh tokens stored in Redis, not MongoDB
   },
   refreshTokenExpiresAt: {
     type: Date,
-    default: null
+    default: null             // NOT USED — TTL managed by Redis
   },
   createdAt: Date,
   updatedAt: Date
@@ -1141,6 +1145,9 @@ NODE_ENV=development
 # MongoDB
 MONGODB_URI=mongodb+srv://...
 
+# Redis
+REDIS_URL=redis://localhost:6379   # or Redis Cloud URL in production
+
 # JWT
 JWT_ACCESS_SECRET=<random-256-bit-hex>
 JWT_REFRESH_SECRET=<random-256-bit-hex>
@@ -1173,7 +1180,7 @@ ADMIN_PASSWORD=...
 |---|---|---|
 | Rubric stored embedded in Task | Embedded array | Rubric never queried independently; embedding keeps Task atomic and fast |
 | SkillPassport stores denormalized snapshot | Yes | Passport must remain accurate even if student renames or task is edited |
-| Refresh token stored hashed in DB | bcryptjs hash | Prevents token theft via DB read; invalidated by clearing the hash |
+| Refresh token stored in Redis | ioredis, key: `refresh:<userId>`, TTL: 7d | Fast O(1) lookup, built-in TTL expiry, instant revocation on logout by DEL key — no DB query needed |
 | Weighted_Score stored as full float | Yes | Leaderboard sorting uses raw value; display rounding is UI responsibility |
 | AI evaluation sequential per task | Yes | Avoids OpenAI rate limit errors from concurrent requests |
 | File text extracted server-side before AI call | Yes | GPT-4o text window is more reliable and cheaper than vision for documents |
@@ -1210,9 +1217,9 @@ Status transitions are: Draft → Open → In Progress → Evaluating → Comple
 All deadline comparisons use `Date.now()` on the server. Client-submitted values are never trusted for enforcement decisions.
 **Validates: Requirements 6.7**
 
-### Property 7: Refresh token is stored hashed
-The refresh token value is hashed with bcryptjs before storing in `User.refreshTokenHash`. The raw token is never persisted. Logout clears the hash.
-**Validates: Requirements 1.6**
+### Property 7: Refresh token is stored in Redis with TTL
+On login, the refresh token is stored in Redis with key `refresh:<userId>` and a TTL of 7 days. On refresh, the server does `GET refresh:<userId>` and compares. On logout, the server calls `DEL refresh:<userId>` for immediate revocation. MongoDB User document has no token fields.
+**Validates: Requirements 1.6, 1.10**
 
 ### Property 8: Pending and rejected companies never receive a JWT
 Auth middleware checks `approvalStatus` before issuing tokens. This is validated both at registration and at every login attempt.
