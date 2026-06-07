@@ -1,172 +1,164 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { User, Save, CheckCircle, AlertCircle } from 'lucide-react';
 import api from '../../api/axios';
-import LoadingSpinner from '../../components/LoadingSpinner';
+import LoadingSpinner, { SkeletonCard } from '../../components/LoadingSpinner';
 
 const schema = z.object({
-  fullName: z.string().min(1, 'Full name is required').max(100, 'Max 100 characters'),
-  bio: z.string().max(500, 'Max 500 characters').optional().or(z.literal('')),
-  fieldOfInterest: z.string().max(100, 'Max 100 characters').optional().or(z.literal('')),
+  fullName:       z.string().min(1,'Full name is required').max(100),
+  bio:            z.string().max(500,'Max 500 characters').optional().or(z.literal('')),
+  fieldOfInterest:z.string().max(100,'Max 100 characters').optional().or(z.literal('')),
 });
 
-const StudentProfile = () => {
+export default function StudentProfile() {
   const queryClient = useQueryClient();
+  const [toast, setToast] = useState(null);
+
+  const showToast = (type, msg) => {
+    setToast({ type, msg });
+    setTimeout(() => setToast(null), 3000);
+  };
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['student-profile'],
-    queryFn: () => api.get('/profile/student').then((r) => r.data),
+    queryFn:  () => api.get('/profile/student').then(r => r.data),
   });
 
-  const {
-    register,
-    handleSubmit,
-    reset,
-    watch,
-    formState: { errors, isSubmitting, isDirty },
-  } = useForm({ resolver: zodResolver(schema) });
+  const { register, handleSubmit, reset, watch,
+    formState: { errors, isDirty, isSubmitting } } =
+    useForm({ resolver: zodResolver(schema) });
 
-  // Populate form when data loads
   useEffect(() => {
     if (data?.profile) {
       reset({
-        fullName: data.profile.fullName || '',
-        bio: data.profile.bio || '',
+        fullName:        data.profile.fullName        || '',
+        bio:             data.profile.bio             || '',
         fieldOfInterest: data.profile.fieldOfInterest || '',
       });
     }
   }, [data, reset]);
 
-  const [successMsg, setSuccessMsg] = React.useState('');
-  const [serverError, setServerError] = React.useState('');
-
-  const updateMutation = useMutation({
+  const mutation = useMutation({
     mutationFn: (payload) => api.put('/profile/student', payload),
     onSuccess: () => {
-      setSuccessMsg('Profile updated successfully!');
-      setServerError('');
+      showToast('success', 'Profile saved.');
       queryClient.invalidateQueries({ queryKey: ['student-profile'] });
-      setTimeout(() => setSuccessMsg(''), 3000);
     },
-    onError: (err) => {
-      setServerError(err.response?.data?.error || 'Update failed.');
-    },
+    onError: (err) => showToast('error', err.response?.data?.error || 'Save failed.'),
   });
 
-  const bioValue = watch('bio') || '';
-  const interestValue = watch('fieldOfInterest') || '';
-
-  const onSubmit = (formData) => {
-    setSuccessMsg('');
-    setServerError('');
-    updateMutation.mutate(formData);
-  };
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <LoadingSpinner size="lg" text="Loading profile..." />
-      </div>
-    );
-  }
-
-  if (isError) {
-    return (
-      <div className="max-w-2xl mx-auto px-4 py-12">
-        <div className="bg-red-50 border border-red-200 rounded-lg p-6 text-center">
-          <p className="text-red-700">Failed to load profile.</p>
-        </div>
-      </div>
-    );
-  }
+  const bioVal      = watch('bio')             || '';
+  const interestVal = watch('fieldOfInterest') || '';
 
   return (
-    <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900">My Profile</h1>
-        <p className="text-gray-500 mt-1">This information will appear on your Skill Passports</p>
+    <div className="page-container max-w-2xl">
+
+      {/* Toast */}
+      {toast && (
+        <div className={`fixed top-4 right-4 z-50 animate-fade-in-up px-4 py-3 rounded-lg
+                         border shadow-xl text-sm font-medium flex items-center gap-2
+                         ${toast.type === 'success' ? 'alert-success' : 'alert-error'}`}>
+          {toast.type === 'success'
+            ? <CheckCircle className="w-4 h-4" />
+            : <AlertCircle className="w-4 h-4" />
+          }
+          {toast.msg}
+        </div>
+      )}
+
+      {/* Header */}
+      <div className="page-header">
+        <h1 className="page-title flex items-center gap-2">
+          <User className="w-6 h-6 text-indigo-400" />
+          My Profile
+        </h1>
+        <p className="page-subtitle">
+          This information appears on your Skill Passports
+        </p>
       </div>
 
-      <div className="card">
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
-          {successMsg && (
-            <div className="bg-green-50 border border-green-200 rounded-lg px-4 py-3">
-              <p className="text-sm text-green-700">{successMsg}</p>
-            </div>
-          )}
-          {serverError && (
-            <div className="bg-red-50 border border-red-200 rounded-lg px-4 py-3">
-              <p className="text-sm text-red-700">{serverError}</p>
-            </div>
-          )}
+      {isLoading ? (
+        <SkeletonCard rows={5} />
+      ) : isError ? (
+        <div className="alert-error animate-enter">
+          <AlertCircle className="w-4 h-4" /> Failed to load profile.
+        </div>
+      ) : (
+        <form
+          onSubmit={handleSubmit(d => mutation.mutate(d))}
+          className="card space-y-5"
+          noValidate
+        >
 
+          {/* Full name */}
           <div>
-            <label htmlFor="fullName" className="block text-sm font-medium text-gray-700 mb-1">
-              Full name <span className="text-red-500">*</span>
+            <label className="input-label" htmlFor="fullName">
+              Full name <span className="text-danger-text">*</span>
             </label>
             <input
               id="fullName"
               type="text"
               className="input-field"
-              placeholder="Your full name"
+              placeholder="Your full name (shown on Skill Passports)"
               {...register('fullName')}
               aria-invalid={!!errors.fullName}
             />
-            {errors.fullName && (
-              <p className="mt-1 text-xs text-red-600">{errors.fullName.message}</p>
-            )}
+            {errors.fullName && <p className="input-error">{errors.fullName.message}</p>}
           </div>
 
+          {/* Field of interest */}
           <div>
-            <label htmlFor="fieldOfInterest" className="block text-sm font-medium text-gray-700 mb-1">
-              Field of interest
-            </label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="input-label mb-0" htmlFor="fieldOfInterest">
+                Field of interest
+              </label>
+              <span className="text-xs text-text-muted">{interestVal.length}/100</span>
+            </div>
             <input
               id="fieldOfInterest"
               type="text"
               className="input-field"
-              placeholder="e.g. Web Development, Data Science..."
+              placeholder="e.g. Web Development, Data Science, Design"
               {...register('fieldOfInterest')}
-              aria-invalid={!!errors.fieldOfInterest}
             />
-            <p className="text-xs text-gray-400 mt-1">{interestValue.length}/100</p>
-            {errors.fieldOfInterest && (
-              <p className="mt-1 text-xs text-red-600">{errors.fieldOfInterest.message}</p>
-            )}
+            {errors.fieldOfInterest && <p className="input-error">{errors.fieldOfInterest.message}</p>}
           </div>
 
+          {/* Bio */}
           <div>
-            <label htmlFor="bio" className="block text-sm font-medium text-gray-700 mb-1">
-              Bio
-            </label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="input-label mb-0" htmlFor="bio">Bio</label>
+              <span className={`text-xs ${bioVal.length > 480 ? 'text-warning-text' : 'text-text-muted'}`}>
+                {bioVal.length}/500
+              </span>
+            </div>
             <textarea
               id="bio"
               rows={4}
               className="input-field resize-none"
-              placeholder="A short introduction about yourself..."
+              placeholder="A short introduction about yourself, your skills, and what you're working toward..."
               {...register('bio')}
-              aria-invalid={!!errors.bio}
             />
-            <p className="text-xs text-gray-400 mt-1">{bioValue.length}/500</p>
-            {errors.bio && (
-              <p className="mt-1 text-xs text-red-600">{errors.bio.message}</p>
-            )}
+            {errors.bio && <p className="input-error">{errors.bio.message}</p>}
           </div>
 
-          <button
-            type="submit"
-            disabled={isSubmitting || updateMutation.isPending || !isDirty}
-            className="btn-primary w-full"
-          >
-            {updateMutation.isPending ? <LoadingSpinner size="sm" /> : 'Save changes'}
-          </button>
+          <div className="flex justify-end pt-1 border-t border-surface-3">
+            <button
+              type="submit"
+              disabled={!isDirty || isSubmitting || mutation.isPending}
+              className="btn btn-primary"
+            >
+              {mutation.isPending
+                ? <LoadingSpinner size="sm" />
+                : <><Save className="w-4 h-4" /> Save changes</>
+              }
+            </button>
+          </div>
         </form>
-      </div>
+      )}
     </div>
   );
-};
-
-
-export default StudentProfile;
+}

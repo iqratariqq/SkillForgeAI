@@ -1,60 +1,61 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { Building2, Calendar, Search, ChevronLeft, ChevronRight, AlertCircle } from 'lucide-react';
 import api from '../../api/axios';
-import LoadingSpinner from '../../components/LoadingSpinner';
+import { SkeletonCard } from '../../components/LoadingSpinner';
 
 const CATEGORIES = [
-  'All',
-  'Web Development',
-  'Mobile Development',
-  'Data Science',
-  'Design',
-  'Teaching',
-  'Marketing',
-  'Writing',
-  'Finance',
-  'Engineering',
-  'Other',
+  'All','Web Development','Mobile Development','Data Science','Design',
+  'Teaching','Marketing','Writing','Finance','Engineering','Other',
 ];
 
-const TaskList = () => {
+const fmt = (date) =>
+  new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+export default function TaskList() {
   const [category, setCategory] = useState('');
-  const [page, setPage] = useState(1);
+  const [page,     setPage]     = useState(1);
 
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ['tasks', category, page],
-    queryFn: () =>
-      api.get('/tasks', { params: { category: category || undefined, page } }).then((r) => r.data),
-    keepPreviousData: true,
+    queryFn:  () => api.get('/tasks', { params: { category: category || undefined, page } })
+                       .then(r => r.data),
   });
 
-  const tasks = data?.tasks || [];
+  const tasks      = data?.tasks      || [];
   const totalPages = data?.totalPages || 1;
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900">Browse Open Tasks</h1>
-        <p className="text-gray-500 mt-1">Find and register for real business challenges</p>
+    <div className="page-container">
+
+      {/* Header */}
+      <div className="page-header flex items-center justify-between">
+        <div>
+          <h1 className="page-title flex items-center gap-2">
+            <Search className="w-6 h-6 text-indigo-400" />
+            Browse Tasks
+          </h1>
+          <p className="page-subtitle">Find and register for real business challenges</p>
+        </div>
+        {data?.total != null && (
+          <span className="badge badge-gray">{data.total} open tasks</span>
+        )}
       </div>
 
-      {/* Category Filter */}
+      {/* Category filter pills */}
       <div className="flex gap-2 flex-wrap mb-8">
-        {CATEGORIES.map((cat) => {
-          const isActive = cat === 'All' ? !category : category === cat;
+        {CATEGORIES.map(cat => {
+          const active = cat === 'All' ? !category : category === cat;
           return (
             <button
               key={cat}
-              onClick={() => {
-                setCategory(cat === 'All' ? '' : cat);
-                setPage(1);
-              }}
-              className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
-                isActive
-                  ? 'bg-sky-600 text-white'
-                  : 'bg-white border border-gray-300 text-gray-700 hover:border-sky-400'
-              }`}
+              onClick={() => { setCategory(cat === 'All' ? '' : cat); setPage(1); }}
+              className={`px-3 py-1.5 rounded-md text-sm font-medium transition-all duration-150
+                ${active
+                  ? 'bg-indigo-600 text-white border border-indigo-500'
+                  : 'bg-surface-2 border border-surface-3 text-text-secondary hover:text-text-primary hover:border-[#484f58]'
+                }`}
             >
               {cat}
             </button>
@@ -62,55 +63,65 @@ const TaskList = () => {
         })}
       </div>
 
+      {/* Content */}
       {isLoading ? (
-        <div className="flex justify-center py-20">
-          <LoadingSpinner size="lg" text="Loading tasks..." />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {[...Array(6)].map((_, i) => <SkeletonCard key={i} rows={3} />)}
         </div>
       ) : isError ? (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-6 text-center">
-          <p className="text-red-700">{error?.response?.data?.error || 'Failed to load tasks.'}</p>
+        <div className="alert-error animate-enter">
+          <AlertCircle className="w-4 h-4" />
+          {error?.response?.data?.error || 'Failed to load tasks.'}
         </div>
       ) : tasks.length === 0 ? (
-        <div className="card text-center py-16">
-          <div className="text-5xl mb-4">🔍</div>
-          <h2 className="text-xl font-semibold text-gray-900 mb-2">No open tasks found</h2>
-          <p className="text-gray-500">
-            {category ? `No tasks in the "${category}" category right now.` : 'Check back soon for new tasks.'}
+        <div className="empty-state animate-enter">
+          <Search className="empty-state-icon" />
+          <p className="empty-state-title">No open tasks found</p>
+          <p className="empty-state-desc">
+            {category ? `No tasks in "${category}" right now.` : 'Check back soon for new challenges.'}
           </p>
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {tasks.map((task) => (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {tasks.map(task => (
               <Link
                 key={task._id}
                 to={`/student/tasks/${task._id}`}
-                className="card hover:shadow-md transition-shadow flex flex-col gap-3 cursor-pointer"
+                className="card-hover flex flex-col gap-3 p-5 animate-enter"
               >
+                {/* Category + title */}
                 <div>
-                  <span className="badge badge-blue text-xs mb-2">{task.category}</span>
-                  <h3 className="font-semibold text-gray-900 line-clamp-2">{task.title}</h3>
-                  {task.company?.name && (
-                    <p className="text-sm text-gray-500 mt-1">by {task.company.name}</p>
-                  )}
+                  <span className="badge badge-indigo mb-2">{task.category}</span>
+                  <h3 className="font-semibold text-text-primary text-sm line-clamp-2 leading-snug">
+                    {task.title}
+                  </h3>
                 </div>
-                <div className="mt-auto pt-3 border-t border-gray-100 space-y-1">
-                  <p className="text-xs text-gray-400">
-                    <span className="font-medium text-gray-600">Register by:</span>{' '}
-                    {new Date(task.registrationDeadline).toLocaleDateString('en-US', {
-                      month: 'short',
-                      day: 'numeric',
-                      year: 'numeric',
-                    })}
-                  </p>
-                  <p className="text-xs text-gray-400">
-                    <span className="font-medium text-gray-600">Submit by:</span>{' '}
-                    {new Date(task.submissionDeadline).toLocaleDateString('en-US', {
-                      month: 'short',
-                      day: 'numeric',
-                      year: 'numeric',
-                    })}
-                  </p>
+
+                {/* Company */}
+                {task.company?.name && (
+                  <div className="flex items-center gap-1.5 text-xs text-text-secondary">
+                    <Building2 className="w-3.5 h-3.5 text-text-muted" />
+                    {task.company.name}
+                  </div>
+                )}
+
+                {/* Deadlines */}
+                <div className="mt-auto pt-3 border-t border-surface-3 space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-xs text-text-secondary">
+                    <Calendar className="w-3.5 h-3.5 text-text-muted flex-shrink-0" />
+                    <span>
+                      <span className="text-text-muted">Register by </span>
+                      {fmt(task.registrationDeadline)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-xs text-text-secondary">
+                    <Calendar className="w-3.5 h-3.5 text-text-muted flex-shrink-0" />
+                    <span>
+                      <span className="text-text-muted">Submit by </span>
+                      {fmt(task.submissionDeadline)}
+                    </span>
+                  </div>
                 </div>
               </Link>
             ))}
@@ -120,21 +131,21 @@ const TaskList = () => {
           {totalPages > 1 && (
             <div className="flex items-center justify-center gap-3 mt-10">
               <button
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                onClick={() => setPage(p => Math.max(1, p - 1))}
                 disabled={page === 1}
-                className="btn-secondary"
+                className="btn btn-secondary btn-sm"
               >
-                ← Previous
+                <ChevronLeft className="w-4 h-4" /> Previous
               </button>
-              <span className="text-sm text-gray-600">
-                Page {page} of {totalPages}
+              <span className="text-sm text-text-secondary">
+                {page} / {totalPages}
               </span>
               <button
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                 disabled={page === totalPages}
-                className="btn-secondary"
+                className="btn btn-secondary btn-sm"
               >
-                Next →
+                Next <ChevronRight className="w-4 h-4" />
               </button>
             </div>
           )}
@@ -142,6 +153,4 @@ const TaskList = () => {
       )}
     </div>
   );
-};
-
-export default TaskList;
+}
