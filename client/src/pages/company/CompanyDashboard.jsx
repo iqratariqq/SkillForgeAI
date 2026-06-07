@@ -4,7 +4,8 @@ import {
   Plus, ClipboardList, CheckCircle2, Layers,
   Trophy, ChevronRight, AlertTriangle,
 } from 'lucide-react';
-import api from '../../api/axios';
+import { useCompanyTasks } from '../../hooks/useTasks.js';
+import { useCompanyProfile } from '../../hooks/useProfile.js';
 import LoadingSpinner, { SkeletonCard } from '../../components/LoadingSpinner';
 
 /* ── Status badge map ── */
@@ -52,15 +53,8 @@ const TaskRow = ({ task }) => (
 );
 
 export default function CompanyDashboard() {
-  const { data: tasksData, isLoading } = useQuery({
-    queryKey: ['company-tasks'],
-    queryFn: () => api.get('/company/tasks').then(r => r.data),
-  });
-
-  const { data: profileData } = useQuery({
-    queryKey: ['company-profile'],
-    queryFn: () => api.get('/profile/company').then(r => r.data),
-  });
+  const { data: tasksData, isLoading } = useCompanyTasks();
+  const { data: profileData }          = useCompanyProfile();
 
   const tasks   = tasksData?.tasks || [];
   const profile = profileData?.profile;
@@ -164,16 +158,18 @@ export default function CompanyDashboard() {
           ) : (
             <div className="space-y-2">
               {drafts.map(task => (
-                <div key={task._id}
-                     className="flex items-center justify-between gap-2 p-3 rounded-md
-                                bg-surface-2 border border-surface-3 hover:border-[#484f58]
-                                transition-colors group">
+                <Link
+                  key={task._id}
+                  to={`/company/tasks/${task._id}/edit`}
+                  className="flex items-center justify-between gap-2 p-3 rounded-md
+                             bg-surface-2 border border-surface-3 hover:border-indigo-500/50
+                             hover:bg-indigo-500/5 transition-all group">
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-text-primary truncate">{task.title}</p>
                     <p className="text-xs text-text-muted mt-0.5">{task.category}</p>
                   </div>
-                  <ChevronRight className="w-3.5 h-3.5 text-text-muted opacity-0 group-hover:opacity-100 transition-opacity" />
-                </div>
+                  <ChevronRight className="w-3.5 h-3.5 text-text-muted group-hover:text-indigo-400 transition-colors" />
+                </Link>
               ))}
             </div>
           )}

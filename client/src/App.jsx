@@ -1,6 +1,7 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
-import Navbar from './components/Navbar';
+import Navbar        from './components/Navbar';
 import ProtectedRoute from './components/ProtectedRoute';
+import NotFoundPage   from './pages/NotFoundPage';
 
 import Login          from './pages/auth/Login';
 import Register       from './pages/auth/Register';
@@ -14,6 +15,7 @@ import StudentProfile   from './pages/student/StudentProfile';
 import CompanyDashboard from './pages/company/CompanyDashboard';
 import CompanyProfile   from './pages/company/CompanyProfile';
 import CreateTask       from './pages/company/CreateTask';
+import EditTask         from './pages/company/EditTask';
 import TaskResults      from './pages/company/TaskResults';
 
 import AdminDashboard from './pages/admin/AdminDashboard';
@@ -36,30 +38,24 @@ export default function App() {
         <Route path="/passport/:nanoid" element={<PassportPage />} />
 
         {/* Student */}
-        <Route path="/student/dashboard" element={<Guard role="student"><StudentDashboard /></Guard>} />
-        <Route path="/student/tasks"     element={<Guard role="student"><TaskList /></Guard>} />
-        <Route path="/student/tasks/:id" element={<Guard role="student"><TaskDetail /></Guard>} />
-        <Route path="/student/submit/:id"element={<Guard role="student"><SubmitTask /></Guard>} />
-        <Route path="/student/profile"   element={<Guard role="student"><StudentProfile /></Guard>} />
+        <Route path="/student/dashboard"  element={<Guard role="student"><StudentDashboard /></Guard>} />
+        <Route path="/student/tasks"      element={<Guard role="student"><TaskList /></Guard>} />
+        <Route path="/student/tasks/:id"  element={<Guard role="student"><TaskDetail /></Guard>} />
+        <Route path="/student/submit/:id" element={<Guard role="student"><SubmitTask /></Guard>} />
+        <Route path="/student/profile"    element={<Guard role="student"><StudentProfile /></Guard>} />
 
         {/* Company */}
-        <Route path="/company/dashboard"        element={<Guard role="company"><CompanyDashboard /></Guard>} />
-        <Route path="/company/profile"          element={<Guard role="company"><CompanyProfile /></Guard>} />
-        <Route path="/company/tasks/new"        element={<Guard role="company"><CreateTask /></Guard>} />
-        <Route path="/company/tasks/:id/results"element={<Guard role="company"><TaskResults /></Guard>} />
+        <Route path="/company/dashboard"          element={<Guard role="company"><CompanyDashboard /></Guard>} />
+        <Route path="/company/profile"            element={<Guard role="company"><CompanyProfile /></Guard>} />
+        <Route path="/company/tasks/new"          element={<Guard role="company"><CreateTask /></Guard>} />
+        <Route path="/company/tasks/:id/edit"     element={<Guard role="company"><EditTask /></Guard>} />
+        <Route path="/company/tasks/:id/results"  element={<Guard role="company"><TaskResults /></Guard>} />
 
         {/* Admin */}
         <Route path="/admin/dashboard" element={<Guard role="admin"><AdminDashboard /></Guard>} />
 
         {/* 404 */}
-        <Route path="*" element={
-          <div className="min-h-screen flex items-center justify-center bg-surface">
-            <div className="text-center">
-              <p className="text-8xl font-bold text-surface-3 mb-4">404</p>
-              <p className="text-text-secondary text-lg">Page not found.</p>
-            </div>
-          </div>
-        } />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </>
   );

@@ -1,20 +1,18 @@
-import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
   Search, Trophy, ChevronRight, Award,
   Clock, CheckCircle2, XCircle, Loader2,
   FileText, LayoutDashboard,
 } from 'lucide-react';
-import api from '../../api/axios';
-import LoadingSpinner, { SkeletonCard } from '../../components/LoadingSpinner';
+import { useMyRegistrations } from '../../hooks/useRegistrations.js';
+import { SkeletonCard } from '../../components/LoadingSpinner';
 
-/* ── Submission status config ─────────────────────────────── */
 const SUBMISSION_STATUS = {
-  'Not Submitted': { badge: 'badge-gray',       icon: FileText,     label: 'Not Submitted' },
-  'Submitted':     { badge: 'badge-indigo',     icon: CheckCircle2, label: 'Submitted'     },
-  'Evaluating':    { badge: 'badge-evaluating', icon: Loader2,      label: 'Evaluating...' },
-  'Evaluated':     { badge: 'badge-green',      icon: Award,        label: 'Evaluated'     },
-  'Evaluation Failed': { badge: 'badge-red',    icon: XCircle,      label: 'Failed'        },
+  'Not Submitted':     { badge: 'badge-gray',       icon: FileText,     label: 'Not Submitted'  },
+  'Submitted':         { badge: 'badge-indigo',     icon: CheckCircle2, label: 'Submitted'      },
+  'Evaluating':        { badge: 'badge-evaluating', icon: Loader2,      label: 'Evaluating...'  },
+  'Evaluated':         { badge: 'badge-green',      icon: Award,        label: 'Evaluated'      },
+  'Evaluation Failed': { badge: 'badge-red',        icon: XCircle,      label: 'Failed'         },
 };
 
 const TASK_STATUS = {
@@ -24,11 +22,18 @@ const TASK_STATUS = {
   'Completed':   'badge-green',
 };
 
-/* ── Registration card ─────────────────────────────────────── */
-const RegCard = ({ reg }) => {
-  const task     = reg.task;
-  const subConf  = SUBMISSION_STATUS[reg.submissionStatus] || SUBMISSION_STATUS['Not Submitted'];
-  const SubIcon  = subConf.icon;
+const iconColor = (badge) => {
+  if (badge.includes('green'))  return 'text-success-text';
+  if (badge.includes('indigo')) return 'text-indigo-400';
+  if (badge.includes('yellow')) return 'text-warning-text';
+  if (badge.includes('red'))    return 'text-danger-text';
+  return 'text-text-muted';
+};
+
+function RegCard({ reg }) {
+  const task    = reg.task;
+  const subConf = SUBMISSION_STATUS[reg.submissionStatus] || SUBMISSION_STATUS['Not Submitted'];
+  const SubIcon = subConf.icon;
   const canSubmit = task?.status === 'In Progress' && reg.submissionStatus === 'Not Submitted';
 
   return (
@@ -43,23 +48,18 @@ const RegCard = ({ reg }) => {
               {task?.status}
             </span>
           </div>
-          <p className="text-xs text-text-secondary">
-            {task?.category}
-          </p>
+          <p className="text-xs text-text-secondary">{task?.category}</p>
 
-          {/* Submission status */}
           <div className="flex items-center gap-1.5 mt-3">
-            <SubIcon className={`w-3.5 h-3.5 ${subConf.badge.includes('green') ? 'text-success-text' : subConf.badge.includes('indigo') ? 'text-indigo-400' : subConf.badge.includes('yellow') ? 'text-warning-text' : subConf.badge.includes('red') ? 'text-danger-text' : 'text-text-muted'}`} />
+            <SubIcon className={`w-3.5 h-3.5 ${iconColor(subConf.badge)}`} />
             <span className={`badge ${subConf.badge}`}>{subConf.label}</span>
           </div>
         </div>
 
-        {/* Actions */}
         <div className="flex flex-col items-end gap-2 flex-shrink-0">
           {reg.passportNanoid && reg.submissionStatus === 'Evaluated' && (
             <Link to={`/passport/${reg.passportNanoid}`} className="btn btn-primary btn-sm">
-              <Award className="w-3.5 h-3.5" />
-              Passport
+              <Award className="w-3.5 h-3.5" /> Passport
             </Link>
           )}
           {canSubmit && (
@@ -74,22 +74,19 @@ const RegCard = ({ reg }) => {
       </div>
     </div>
   );
-};
+}
 
 export default function StudentDashboard() {
-  const { data, isLoading, isError, error } = useQuery({
-    queryKey: ['my-registrations'],
-    queryFn: () => api.get('/registrations/my').then(r => r.data),
-  });
+  const { data, isLoading, isError, error } = useMyRegistrations();
 
   const registrations = data?.registrations || [];
-  const evaluated  = registrations.filter(r => r.submissionStatus === 'Evaluated').length;
-  const submitted  = registrations.filter(r => ['Submitted','Evaluating','Evaluated'].includes(r.submissionStatus)).length;
+  const evaluated = registrations.filter(r => r.submissionStatus === 'Evaluated').length;
+  const submitted  = registrations.filter(r =>
+    ['Submitted','Evaluating','Evaluated'].includes(r.submissionStatus)
+  ).length;
 
   return (
     <div className="page-container">
-
-      {/* ── Header ── */}
       <div className="page-header flex items-center justify-between">
         <div>
           <h1 className="page-title flex items-center gap-2">
@@ -99,18 +96,16 @@ export default function StudentDashboard() {
           <p className="page-subtitle">Track your registered tasks and skill passports</p>
         </div>
         <Link to="/student/tasks" className="btn btn-primary">
-          <Search className="w-4 h-4" />
-          Browse Tasks
+          <Search className="w-4 h-4" /> Browse Tasks
         </Link>
       </div>
 
-      {/* ── Quick stats ── */}
       {!isLoading && registrations.length > 0 && (
         <div className="grid grid-cols-3 gap-4 mb-8">
           {[
-            { label: 'Registered',  value: registrations.length, color: 'text-indigo-400' },
-            { label: 'Submitted',   value: submitted,            color: 'text-warning-text' },
-            { label: 'Passports',   value: evaluated,            color: 'text-success-text' },
+            { label: 'Registered', value: registrations.length, color: 'text-indigo-400'   },
+            { label: 'Submitted',  value: submitted,            color: 'text-warning-text' },
+            { label: 'Passports',  value: evaluated,            color: 'text-success-text' },
           ].map(({ label, value, color }) => (
             <div key={label} className="card-accent p-4 text-center animate-enter">
               <p className={`text-2xl font-bold ${color}`}>{value}</p>
@@ -120,7 +115,6 @@ export default function StudentDashboard() {
         </div>
       )}
 
-      {/* ── Task list ── */}
       {isLoading ? (
         <div className="space-y-4">
           {[...Array(3)].map((_, i) => <SkeletonCard key={i} rows={3} />)}
@@ -143,8 +137,7 @@ export default function StudentDashboard() {
             </p>
           </div>
           <Link to="/student/tasks" className="btn btn-primary">
-            <Search className="w-4 h-4" />
-            Browse Open Tasks
+            <Search className="w-4 h-4" /> Browse Open Tasks
           </Link>
         </div>
       ) : (

@@ -1,20 +1,18 @@
 import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Users, Building2, ClipboardList, FileCheck,
-  Clock, CheckCircle, XCircle, ChevronRight,
-  AlertCircle,
+  Clock, CheckCircle, XCircle, ChevronRight, AlertCircle,
 } from 'lucide-react';
-import api from '../../api/axios';
+import { useAdminStats, useAdminCompanies, useApproveCompany, useRejectCompany } from '../../hooks/useAdmin.js';
+import { useGlobalToast } from '../../context/ToastContext.jsx';
 import LoadingSpinner, { SkeletonCard } from '../../components/LoadingSpinner';
 
-/* ── Stat card ───────────────────────────────────────────── */
 const StatCard = ({ icon: Icon, label, value, color = 'indigo' }) => {
   const colors = {
-    indigo:  'text-indigo-400  bg-indigo-500/10  border-indigo-500/20',
-    violet:  'text-violet-400  bg-violet-500/10  border-violet-500/20',
-    green:   'text-success-text bg-success-bg    border-success-border/40',
-    yellow:  'text-warning-text bg-warning-bg    border-warning-border/40',
+    indigo: 'text-indigo-400  bg-indigo-500/10  border-indigo-500/20',
+    violet: 'text-violet-400  bg-violet-500/10  border-violet-500/20',
+    green:  'text-success-text bg-success-bg    border-success-border/40',
+    yellow: 'text-warning-text bg-warning-bg    border-warning-border/40',
   };
   return (
     <div className="card-accent p-5 flex items-center gap-4 animate-enter">
@@ -29,125 +27,46 @@ const StatCard = ({ icon: Icon, label, value, color = 'indigo' }) => {
   );
 };
 
-/* ── Company row ─────────────────────────────────────────── */
-const CompanyRow = ({ company, onApprove, onRejectStart, isActing }) => (
-  <div className="flex items-start justify-between gap-4 flex-wrap py-4
-                  border-b border-surface-3 last:border-0 animate-enter">
-    <div className="flex-1 min-w-0">
-      <p className="font-medium text-text-primary text-sm">{company.email}</p>
-      {company.profile?.name && (
-        <p className="text-xs text-text-secondary mt-0.5">
-          {company.profile.name}
-          {company.profile.industry && <span className="text-text-muted"> · {company.profile.industry}</span>}
-        </p>
-      )}
-      {company.profile?.description && (
-        <p className="text-xs text-text-muted mt-1 line-clamp-2 max-w-md">
-          {company.profile.description}
-        </p>
-      )}
-      <p className="text-xs text-text-muted mt-1">
-        Registered {new Date(company.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-      </p>
-    </div>
-    <div className="flex gap-2 flex-shrink-0">
-      <button
-        onClick={() => onRejectStart(company._id)}
-        disabled={isActing}
-        className="btn btn-danger btn-sm"
-      >
-        <XCircle className="w-3.5 h-3.5" />
-        Reject
-      </button>
-      <button
-        onClick={() => onApprove(company._id)}
-        disabled={isActing}
-        className="btn btn-primary btn-sm"
-      >
-        {isActing ? <LoadingSpinner size="sm" /> : <><CheckCircle className="w-3.5 h-3.5" />Approve</>}
-      </button>
-    </div>
-  </div>
-);
-
-/* ── Main ────────────────────────────────────────────────── */
 export default function AdminDashboard() {
-  const queryClient = useQueryClient();
+  const toast = useGlobalToast();
   const [rejectingId,  setRejectingId]  = useState(null);
   const [rejectReason, setRejectReason] = useState('');
-  const [toast,        setToast]        = useState(null); // { type, msg }
 
-  const showToast = (type, msg) => {
-    setToast({ type, msg });
-    setTimeout(() => setToast(null), 3500);
-  };
+  const { data: statsData, isLoading: statsLoading } = useAdminStats();
+  const { data: companiesData, isLoading: companiesLoading } = useAdminCompanies('pending');
 
-  const { data: statsData, isLoading: statsLoading } = useQuery({
-    queryKey: ['admin-stats'],
-    queryFn: () => api.get('/admin/stats').then(r => r.data),
+  const approveMutation = useApproveCompany({
+    onSuccess: () => toast.success('Company approved and notified.'),
+    onError:   (err) => toast.error(err.response?.data?.error || 'Approval failed.'),
   });
 
-  const { data: companiesData, isLoading: companiesLoading } = useQuery({
-    queryKey: ['admin-companies-pending'],
-    queryFn: () => api.get('/admin/companies?status=pending').then(r => r.data),
-  });
-
-  const approveMutation = useMutation({
-    mutationFn: (id) => api.patch(`/admin/companies/${id}/approve`),
+  const rejectMutation = useRejectCompany({
     onSuccess: () => {
-      showToast('success', 'Company approved and notified.');
-      queryClient.invalidateQueries({ queryKey: ['admin-companies-pending'] });
-      queryClient.invalidateQueries({ queryKey: ['admin-stats'] });
-    },
-    onError: (err) => showToast('error', err.response?.data?.error || 'Approval failed.'),
-  });
-
-  const rejectMutation = useMutation({
-    mutationFn: ({ id, reason }) => api.patch(`/admin/companies/${id}/reject`, { reason }),
-    onSuccess: () => {
-      showToast('success', 'Company rejected.');
+      toast.success('Company rejected.');
       setRejectingId(null);
       setRejectReason('');
-      queryClient.invalidateQueries({ queryKey: ['admin-companies-pending'] });
-      queryClient.invalidateQueries({ queryKey: ['admin-stats'] });
     },
-    onError: (err) => showToast('error', err.response?.data?.error || 'Rejection failed.'),
+    onError: (err) => toast.error(err.response?.data?.error || 'Rejection failed.'),
   });
 
-  const s = statsData;
+  const s       = statsData;
   const pending = companiesData?.companies || [];
 
   return (
     <div className="page-container">
-
-      {/* ── Toast ── */}
-      {toast && (
-        <div className={`fixed top-4 right-4 z-50 animate-fade-in-up px-4 py-3 rounded-lg
-                         border shadow-xl text-sm font-medium flex items-center gap-2
-                         ${toast.type === 'success' ? 'alert-success' : 'alert-error'}`}>
-          {toast.type === 'success'
-            ? <CheckCircle className="w-4 h-4" />
-            : <AlertCircle className="w-4 h-4" />
-          }
-          {toast.msg}
-        </div>
-      )}
-
-      {/* ── Header ── */}
       <div className="page-header flex items-center justify-between">
         <div>
           <h1 className="page-title">Admin Dashboard</h1>
-          <p className="page-subtitle">Platform overview and company approvals</p>
+          <p className="page-subtitle">Platform overview and company approval management</p>
         </div>
         {pending.length > 0 && (
           <span className="badge badge-yellow">
-            <Clock className="w-3 h-3" />
-            {pending.length} pending
+            <Clock className="w-3 h-3" /> {pending.length} pending
           </span>
         )}
       </div>
 
-      {/* ── Stats grid ── */}
+      {/* Stats */}
       {statsLoading ? (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
           {[...Array(4)].map((_, i) => <SkeletonCard key={i} rows={1} />)}
@@ -161,41 +80,34 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* ── Approval status row ── */}
+      {/* Company status row */}
       {s?.companies && (
         <div className="grid grid-cols-3 gap-4 mb-8">
           {[
-            { label: 'Pending',  value: s.companies.pending,  color: 'text-warning-text',  bg: 'bg-warning-bg  border-warning-border/40'  },
-            { label: 'Approved', value: s.companies.approved, color: 'text-success-text',  bg: 'bg-success-bg  border-success-border/40'  },
-            { label: 'Rejected', value: s.companies.rejected, color: 'text-danger-text',   bg: 'bg-danger-bg   border-danger-border/40'   },
-          ].map(({ label, value, color, bg }) => (
-            <div key={label} className={`rounded-lg border p-4 text-center ${bg} animate-enter`}>
-              <p className={`text-2xl font-bold ${color}`}>{value}</p>
-              <p className="text-xs text-text-secondary mt-1">{label}</p>
+            { label: 'Pending',  value: s.companies.pending,  cls: 'bg-warning-bg  border-warning-border/40  text-warning-text'  },
+            { label: 'Approved', value: s.companies.approved, cls: 'bg-success-bg  border-success-border/40  text-success-text'  },
+            { label: 'Rejected', value: s.companies.rejected, cls: 'bg-danger-bg   border-danger-border/40   text-danger-text'   },
+          ].map(({ label, value, cls }) => (
+            <div key={label} className={`rounded-lg border p-4 text-center animate-enter ${cls}`}>
+              <p className="text-2xl font-bold">{value}</p>
+              <p className="text-xs opacity-80 mt-1">{label}</p>
             </div>
           ))}
         </div>
       )}
 
-      {/* ── Pending approvals ── */}
+      {/* Pending approvals */}
       <div className="card">
         <div className="flex items-center justify-between mb-1">
           <h2 className="text-base font-semibold text-text-primary flex items-center gap-2">
-            <Clock className="w-4 h-4 text-warning-text" />
-            Pending Approvals
+            <Clock className="w-4 h-4 text-warning-text" /> Pending Approvals
           </h2>
-          {pending.length > 0 && (
-            <span className="badge badge-yellow">{pending.length}</span>
-          )}
+          {pending.length > 0 && <span className="badge badge-yellow">{pending.length}</span>}
         </div>
-        <p className="text-xs text-text-secondary mb-5">
-          Review and approve or reject company registrations
-        </p>
+        <p className="text-xs text-text-secondary mb-5">Review and approve or reject company registrations</p>
 
         {companiesLoading ? (
-          <div className="space-y-4">
-            {[...Array(3)].map((_, i) => <SkeletonCard key={i} rows={2} />)}
-          </div>
+          <div className="space-y-4">{[...Array(3)].map((_, i) => <SkeletonCard key={i} rows={2} />)}</div>
         ) : pending.length === 0 ? (
           <div className="py-12 text-center">
             <CheckCircle className="w-10 h-10 text-success-text mx-auto mb-3 opacity-60" />
@@ -206,15 +118,13 @@ export default function AdminDashboard() {
           <div>
             {pending.map(company => (
               rejectingId === company._id ? (
-                /* Reject form inline */
-                <div key={company._id}
-                     className="py-4 border-b border-surface-3 last:border-0 animate-fade-in">
+                /* Reject inline form */
+                <div key={company._id} className="py-4 border-b border-surface-3 last:border-0 animate-fade-in">
                   <p className="text-sm font-medium text-text-primary mb-3">
                     Rejecting: <span className="text-text-secondary">{company.email}</span>
                   </p>
                   <textarea
-                    className="input-field resize-none mb-3 text-sm"
-                    rows={3}
+                    className="input-field resize-none mb-3 text-sm" rows={3}
                     placeholder="Provide a rejection reason (required, max 500 chars)"
                     value={rejectReason}
                     onChange={e => setRejectReason(e.target.value)}
@@ -222,35 +132,52 @@ export default function AdminDashboard() {
                     autoFocus
                   />
                   <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => { setRejectingId(null); setRejectReason(''); }}
-                      className="btn btn-secondary btn-sm"
-                    >
-                      Cancel
-                    </button>
+                    <button onClick={() => { setRejectingId(null); setRejectReason(''); }}
+                      className="btn btn-secondary btn-sm">Cancel</button>
                     <button
                       onClick={() => {
-                        if (!rejectReason.trim()) {
-                          showToast('error', 'Rejection reason is required.');
-                          return;
-                        }
+                        if (!rejectReason.trim()) { toast.error('Rejection reason is required.'); return; }
                         rejectMutation.mutate({ id: company._id, reason: rejectReason.trim() });
                       }}
                       disabled={rejectMutation.isPending || !rejectReason.trim()}
-                      className="btn btn-danger btn-sm"
-                    >
+                      className="btn btn-danger btn-sm">
                       {rejectMutation.isPending ? <LoadingSpinner size="sm" /> : 'Confirm Reject'}
                     </button>
                   </div>
                 </div>
               ) : (
-                <CompanyRow
-                  key={company._id}
-                  company={company}
-                  onApprove={(id) => approveMutation.mutate(id)}
-                  onRejectStart={(id) => { setRejectingId(id); setRejectReason(''); }}
-                  isActing={approveMutation.isPending}
-                />
+                /* Company row */
+                <div key={company._id}
+                  className="flex items-start justify-between gap-4 flex-wrap py-4
+                             border-b border-surface-3 last:border-0 animate-enter">
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium text-text-primary text-sm">{company.email}</p>
+                    {company.profile?.name && (
+                      <p className="text-xs text-text-secondary mt-0.5">
+                        {company.profile.name}
+                        {company.profile.industry && <span className="text-text-muted"> · {company.profile.industry}</span>}
+                      </p>
+                    )}
+                    {company.profile?.description && (
+                      <p className="text-xs text-text-muted mt-1 line-clamp-2 max-w-md">
+                        {company.profile.description}
+                      </p>
+                    )}
+                    <p className="text-xs text-text-muted mt-1">
+                      Registered {new Date(company.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                    </p>
+                  </div>
+                  <div className="flex gap-2 flex-shrink-0">
+                    <button onClick={() => { setRejectingId(company._id); setRejectReason(''); }}
+                      disabled={approveMutation.isPending} className="btn btn-danger btn-sm">
+                      <XCircle className="w-3.5 h-3.5" /> Reject
+                    </button>
+                    <button onClick={() => approveMutation.mutate(company._id)}
+                      disabled={approveMutation.isPending} className="btn btn-primary btn-sm">
+                      {approveMutation.isPending ? <LoadingSpinner size="sm" /> : <><CheckCircle className="w-3.5 h-3.5" />Approve</>}
+                    </button>
+                  </div>
+                </div>
               )
             ))}
           </div>

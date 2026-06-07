@@ -35,7 +35,20 @@
     background: #484f58;
   }
 
-  /* Selection */
+  /* datetime-local dark mode fix (Windows Chrome) */
+  input[type="datetime-local"],
+  input[type="date"],
+  input[type="time"] {
+    color-scheme: dark;
+  }
+
+  /* Select dark mode fix */
+  select option {
+    background-color: #21262d;
+    color: #e6edf3;
+  }
+
+  /* Selection highlight */
   ::selection {
     background: rgba(99, 102, 241, 0.3);
     color: #e6edf3;
