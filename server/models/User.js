@@ -1,4 +1,4 @@
-const mongoose = require('mongoose');
+import mongoose from 'mongoose';
 
 const UserSchema = new mongoose.Schema(
   {
@@ -39,11 +39,10 @@ UserSchema.pre('save', function (next) {
     if (this.role === 'company') {
       this.approvalStatus = 'pending';
     } else {
-      // admin and student → active
       this.approvalStatus = 'active';
     }
   }
   next();
 });
 
-module.exports = mongoose.model('User', UserSchema);
+export default mongoose.model('User', UserSchema);

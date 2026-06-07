@@ -1,25 +1,35 @@
-const LoadingSpinner = ({ size = 'md', text = '' }) => {
-  const sizeClasses = {
-    sm: 'w-4 h-4',
-    md: 'w-8 h-8',
-    lg: 'w-12 h-12',
-  };
-
+/* ── Spinner ────────────────────────────────────────────── */
+const LoadingSpinner = ({ size = 'md', className = '' }) => {
+  const sizes = { sm: 'w-3.5 h-3.5 border-2', md: 'w-5 h-5 border-2', lg: 'w-8 h-8 border-[3px]' };
   return (
-    <div className="flex flex-col items-center justify-center gap-3">
-      <div
-        className={`${sizeClasses[size]} border-4 border-gray-200 border-t-sky-600 rounded-full animate-spin`}
-        role="status"
-        aria-label="Loading"
-      />
-      {text && <p className="text-sm text-gray-500">{text}</p>}
-    </div>
+    <span
+      className={`inline-block rounded-full border-surface-3 border-t-indigo-400 animate-spin ${sizes[size]} ${className}`}
+      role="status"
+      aria-label="Loading"
+    />
   );
 };
 
+/* ── Full-page loader ───────────────────────────────────── */
 export const PageLoader = ({ text = 'Loading...' }) => (
-  <div className="min-h-screen flex items-center justify-center bg-gray-50">
-    <LoadingSpinner size="lg" text={text} />
+  <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-surface">
+    <LoadingSpinner size="lg" />
+    <p className="text-sm text-text-secondary">{text}</p>
+  </div>
+);
+
+/* ── Skeleton line ──────────────────────────────────────── */
+export const SkeletonLine = ({ className = '' }) => (
+  <div className={`skeleton h-4 rounded ${className}`} />
+);
+
+/* ── Skeleton card ──────────────────────────────────────── */
+export const SkeletonCard = ({ rows = 3 }) => (
+  <div className="card space-y-3 animate-enter">
+    <SkeletonLine className="w-2/3 h-5" />
+    {Array.from({ length: rows }).map((_, i) => (
+      <SkeletonLine key={i} className={i === rows - 1 ? 'w-1/2' : 'w-full'} />
+    ))}
   </div>
 );
 

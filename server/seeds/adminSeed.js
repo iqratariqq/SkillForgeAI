@@ -1,11 +1,11 @@
-require('dotenv').config({ path: '../../.env' });
-const mongoose = require('mongoose');
-const bcrypt = require('bcryptjs');
-const User = require('../models/User');
+import 'dotenv/config';
+import mongoose from 'mongoose';
+import bcrypt from 'bcryptjs';
+import User from '../models/User.js';
 
 const seedAdmin = async () => {
   try {
-    await mongoose.connect(process.env.DB);
+    await mongoose.connect(process.env.MONGO_URL);
     console.log('MongoDB connected for seeding.');
 
     const email = process.env.ADMIN_EMAIL;
@@ -24,18 +24,14 @@ const seedAdmin = async () => {
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
-    const admin = new User({
+    await User.create({
       email: email.toLowerCase().trim(),
       passwordHash,
       role: 'admin',
       approvalStatus: 'active',
     });
 
-    // Override pre-save hook behavior — admin should be active
-    admin.isNew = true;
-    await User.create({ email: admin.email, passwordHash, role: 'admin', approvalStatus: 'active' });
-
-    console.log(`Admin created successfully: ${email}`);
+    console.log(`Admin created: ${email}`);
     await mongoose.disconnect();
     process.exit(0);
   } catch (err) {

@@ -1,8 +1,4 @@
-/**
- * Middleware to require specific roles.
- * @param  {...string} roles - Allowed roles (e.g. 'admin', 'student', 'company')
- */
-const requireRole = (...roles) => {
+export const requireRole = (...roles) => {
   return (req, res, next) => {
     if (!req.user) {
       return res.status(401).json({ error: 'Authentication required.' });
@@ -16,10 +12,7 @@ const requireRole = (...roles) => {
   };
 };
 
-/**
- * Middleware to require the company account to be approved (status = 'active').
- */
-const requireApproved = () => {
+export const requireApproved = () => {
   return (req, res, next) => {
     if (!req.user) {
       return res.status(401).json({ error: 'Authentication required.' });
@@ -35,12 +28,8 @@ const requireApproved = () => {
       });
     }
     if (req.user.approvalStatus !== 'active') {
-      return res.status(403).json({
-        error: 'Access denied. Your account is not active.',
-      });
+      return res.status(403).json({ error: 'Access denied. Your account is not active.' });
     }
     next();
   };
 };
-
-module.exports = { requireRole, requireApproved };

@@ -1,143 +1,184 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import {
+  Plus, ClipboardList, CheckCircle2, Layers,
+  Trophy, ChevronRight, AlertTriangle,
+} from 'lucide-react';
 import api from '../../api/axios';
-import LoadingSpinner from '../../components/LoadingSpinner';
+import LoadingSpinner, { SkeletonCard } from '../../components/LoadingSpinner';
 
-const statusBadge = (status) => {
-  const map = {
-    Draft: 'badge-gray',
-    Open: 'badge-blue',
-    'In Progress': 'badge-yellow',
-    Evaluating: 'badge-yellow',
-    Completed: 'badge-green',
-  };
-  return map[status] || 'badge-gray';
+/* ── Status badge map ── */
+const STATUS = {
+  Draft:        { label: 'Draft',        cls: 'badge-gray'    },
+  Open:         { label: 'Open',         cls: 'badge-indigo'  },
+  'In Progress':{ label: 'In Progress',  cls: 'badge-yellow'  },
+  Evaluating:   { label: 'Evaluating',   cls: 'badge-evaluating' },
+  Completed:    { label: 'Completed',    cls: 'badge-green'   },
 };
 
-const CompanyDashboard = () => {
-  const { data: tasksData, isLoading: tasksLoading } = useQuery({
+const StatusBadge = ({ status }) => {
+  const s = STATUS[status] || { label: status, cls: 'badge-gray' };
+  return <span className={`badge ${s.cls}`}>{s.label}</span>;
+};
+
+/* ── Task row ─────────────────────────────────────────────── */
+const TaskRow = ({ task }) => (
+  <div className="flex items-center justify-between gap-4 py-4
+                  border-b border-surface-3 last:border-0 group">
+    <div className="flex-1 min-w-0">
+      <div className="flex items-center gap-2 mb-1">
+        <p className="font-medium text-text-primary text-sm truncate">{task.title}</p>
+        <StatusBadge status={task.status} />
+      </div>
+      <p className="text-xs text-text-secondary">
+        {task.category}
+        <span className="text-text-muted"> · Submit by </span>
+        {new Date(task.submissionDeadline).toLocaleDateString('en-US', {
+          month: 'short', day: 'numeric', year: 'numeric',
+        })}
+      </p>
+    </div>
+    {task.status === 'Completed' && (
+      <Link
+        to={`/company/tasks/${task._id}/results`}
+        className="btn btn-secondary btn-sm opacity-0 group-hover:opacity-100 transition-opacity"
+      >
+        <Trophy className="w-3.5 h-3.5" />
+        Results
+        <ChevronRight className="w-3 h-3" />
+      </Link>
+    )}
+  </div>
+);
+
+export default function CompanyDashboard() {
+  const { data: tasksData, isLoading } = useQuery({
     queryKey: ['company-tasks'],
-    queryFn: () => api.get('/company/tasks').then((r) => r.data),
+    queryFn: () => api.get('/company/tasks').then(r => r.data),
   });
 
   const { data: profileData } = useQuery({
     queryKey: ['company-profile'],
-    queryFn: () => api.get('/profile/company').then((r) => r.data),
+    queryFn: () => api.get('/profile/company').then(r => r.data),
   });
 
-  const tasks = tasksData?.tasks || [];
+  const tasks   = tasksData?.tasks || [];
   const profile = profileData?.profile;
   const isProfileIncomplete = profile && !profile.isProfileComplete;
 
-  const drafts = tasks.filter((t) => t.status === 'Draft');
-  const published = tasks.filter((t) => t.status !== 'Draft');
-
-  if (tasksLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <LoadingSpinner size="lg" text="Loading dashboard..." />
-      </div>
-    );
-  }
+  const drafts    = tasks.filter(t => t.status === 'Draft');
+  const published = tasks.filter(t => t.status !== 'Draft');
+  const completed = tasks.filter(t => t.status === 'Completed');
+  const active    = tasks.filter(t => ['Open', 'In Progress', 'Evaluating'].includes(t.status));
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      <div className="flex items-center justify-between mb-8">
+    <div className="page-container">
+
+      {/* ── Header ── */}
+      <div className="page-header flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Company Dashboard</h1>
-          <p className="text-gray-500 mt-1">Manage your tasks and view results</p>
+          <h1 className="page-title">Company Dashboard</h1>
+          <p className="page-subtitle">Manage your tasks and view candidate results</p>
         </div>
-        <Link to="/company/tasks/new" className="btn-primary">
-          + Create Task
+        <Link to="/company/tasks/new" className="btn btn-primary">
+          <Plus className="w-4 h-4" />
+          New Task
         </Link>
       </div>
 
-      {/* Profile incomplete banner */}
+      {/* ── Profile banner ── */}
       {isProfileIncomplete && (
-        <div className="mb-6 bg-amber-50 border border-amber-200 rounded-lg px-5 py-4 flex items-center justify-between gap-4">
-          <div>
-            <p className="text-sm font-medium text-amber-800">Complete your company profile</p>
-            <p className="text-xs text-amber-600 mt-0.5">
-              Add your company name, industry, and description to start publishing tasks.
+        <div className="alert-warning mb-6 animate-enter">
+          <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+          <div className="flex-1">
+            <p className="font-medium">Complete your company profile</p>
+            <p className="text-xs opacity-80 mt-0.5">
+              Add name, industry, and description to start publishing tasks.
             </p>
           </div>
-          <Link to="/company/profile" className="btn-secondary text-sm flex-shrink-0">
+          <Link to="/company/profile" className="btn btn-secondary btn-sm flex-shrink-0">
             Complete Profile
           </Link>
         </div>
       )}
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-10">
-        {[
-          { label: 'Total Tasks', value: tasks.length },
-          { label: 'Drafts', value: drafts.length },
-          { label: 'Published', value: published.length },
-          { label: 'Completed', value: tasks.filter((t) => t.status === 'Completed').length },
-        ].map((stat) => (
-          <div key={stat.label} className="card text-center">
-            <p className="text-3xl font-bold text-sky-600">{stat.value}</p>
-            <p className="text-sm text-gray-500 mt-1">{stat.label}</p>
-          </div>
-        ))}
-      </div>
+      {/* ── Stats ── */}
+      {isLoading ? (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+          {[...Array(4)].map((_, i) => <SkeletonCard key={i} rows={1} />)}
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+          {[
+            { icon: Layers,        label: 'Total Tasks', value: tasks.length,     color: 'text-indigo-400 bg-indigo-500/10 border-indigo-500/20'  },
+            { icon: ClipboardList, label: 'Drafts',      value: drafts.length,    color: 'text-text-secondary bg-surface-2 border-surface-3'      },
+            { icon: CheckCircle2,  label: 'Active',      value: active.length,    color: 'text-warning-text bg-warning-bg border-warning-border/40' },
+            { icon: Trophy,        label: 'Completed',   value: completed.length, color: 'text-success-text bg-success-bg border-success-border/40' },
+          ].map(({ icon: Icon, label, value, color }) => (
+            <div key={label} className="card-accent p-5 flex items-center gap-4 animate-enter">
+              <div className={`w-10 h-10 rounded-lg flex items-center justify-center border ${color}`}>
+                <Icon className="w-5 h-5" />
+              </div>
+              <div>
+                <p className="text-2xl font-bold text-text-primary leading-none">{value}</p>
+                <p className="text-xs text-text-secondary mt-1">{label}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
-      {/* Published Tasks */}
-      <section className="mb-10">
-        <h2 className="text-lg font-semibold text-gray-900 mb-4">Published Tasks</h2>
-        {published.length === 0 ? (
-          <div className="card text-center py-10 text-gray-400">
-            <p>No published tasks yet.</p>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {published.map((task) => (
-              <div key={task._id} className="card flex items-center justify-between gap-4 flex-wrap">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium text-gray-900">{task.title}</span>
-                    <span className={statusBadge(task.status)}>{task.status}</span>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* ── Published tasks (2/3 width) ── */}
+        <div className="lg:col-span-2 card">
+          <h2 className="text-sm font-semibold text-text-primary mb-4 flex items-center gap-2">
+            <ClipboardList className="w-4 h-4 text-indigo-400" />
+            Published Tasks
+          </h2>
+          {isLoading ? (
+            <div className="space-y-3">{[...Array(3)].map((_, i) => <SkeletonCard key={i} rows={1} />)}</div>
+          ) : published.length === 0 ? (
+            <div className="py-10 text-center">
+              <ClipboardList className="w-8 h-8 text-text-muted mx-auto mb-3" />
+              <p className="text-sm text-text-secondary">No published tasks yet.</p>
+              <Link to="/company/tasks/new" className="btn btn-primary btn-sm mt-4 inline-flex">
+                <Plus className="w-3.5 h-3.5" /> Create your first task
+              </Link>
+            </div>
+          ) : (
+            published.map(task => <TaskRow key={task._id} task={task} />)
+          )}
+        </div>
+
+        {/* ── Drafts (1/3 width) ── */}
+        <div className="card">
+          <h2 className="text-sm font-semibold text-text-primary mb-4 flex items-center gap-2">
+            <Layers className="w-4 h-4 text-text-secondary" />
+            Drafts
+            {drafts.length > 0 && <span className="badge badge-gray ml-auto">{drafts.length}</span>}
+          </h2>
+          {isLoading ? (
+            <SkeletonCard rows={2} />
+          ) : drafts.length === 0 ? (
+            <p className="text-sm text-text-muted py-4">No drafts.</p>
+          ) : (
+            <div className="space-y-2">
+              {drafts.map(task => (
+                <div key={task._id}
+                     className="flex items-center justify-between gap-2 p-3 rounded-md
+                                bg-surface-2 border border-surface-3 hover:border-[#484f58]
+                                transition-colors group">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-text-primary truncate">{task.title}</p>
+                    <p className="text-xs text-text-muted mt-0.5">{task.category}</p>
                   </div>
-                  <p className="text-sm text-gray-500 mt-0.5">
-                    {task.category} · Submit by {new Date(task.submissionDeadline).toLocaleDateString()}
-                  </p>
+                  <ChevronRight className="w-3.5 h-3.5 text-text-muted opacity-0 group-hover:opacity-100 transition-opacity" />
                 </div>
-                {task.status === 'Completed' && (
-                  <Link to={`/company/tasks/${task._id}/results`} className="btn-secondary text-sm">
-                    View Results
-                  </Link>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Drafts */}
-      <section>
-        <h2 className="text-lg font-semibold text-gray-900 mb-4">Drafts</h2>
-        {drafts.length === 0 ? (
-          <div className="card text-center py-10 text-gray-400">
-            <p>No draft tasks.</p>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {drafts.map((task) => (
-              <div key={task._id} className="card flex items-center justify-between gap-4 flex-wrap">
-                <div>
-                  <span className="font-medium text-gray-900">{task.title}</span>
-                  <p className="text-sm text-gray-500 mt-0.5">
-                    {task.category} · Last updated {new Date(task.updatedAt).toLocaleDateString()}
-                  </p>
-                </div>
-                <span className="badge badge-gray">Draft</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
-};
-
-export default CompanyDashboard;
+}

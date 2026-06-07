@@ -1,7 +1,7 @@
-const jwt = require('jsonwebtoken');
+import jwt from 'jsonwebtoken';
 
 // In-memory token blacklist for logout invalidation
-const tokenBlacklist = new Set();
+export const tokenBlacklist = new Set();
 
 const auth = (req, res, next) => {
   const authHeader = req.headers.authorization;
@@ -29,5 +29,4 @@ const auth = (req, res, next) => {
   }
 };
 
-module.exports = auth;
-module.exports.tokenBlacklist = tokenBlacklist;
+export default auth;
