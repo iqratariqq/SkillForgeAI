@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   Search,
   User,
+  Award,
   Plus,
   Building2,
   ShieldCheck,
@@ -16,9 +17,10 @@ import { useAuth } from '../context/AuthContext';
 /* ── Per-role nav items ──────────────────────────────────── */
 const NAV_ITEMS = {
   student: [
-    { to: '/student/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { to: '/student/tasks',     label: 'Browse Tasks', icon: Search },
-    { to: '/student/profile',   label: 'Profile',      icon: User },
+    { to: '/student/dashboard', label: 'Dashboard',    icon: LayoutDashboard },
+    { to: '/student/tasks',     label: 'Browse Tasks', icon: Search          },
+    { to: '/student/passports', label: 'My Passports', icon: Award           },
+    { to: '/student/profile',   label: 'Profile',      icon: User            },
   ],
   company: [
     { to: '/company/dashboard',  label: 'Dashboard',   icon: LayoutDashboard },

@@ -1,5 +1,5 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
-import Navbar        from './components/Navbar';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import Navbar         from './components/Navbar';
 import ProtectedRoute from './components/ProtectedRoute';
 import NotFoundPage   from './pages/NotFoundPage';
 
@@ -11,6 +11,7 @@ import TaskList         from './pages/student/TaskList';
 import TaskDetail       from './pages/student/TaskDetail';
 import SubmitTask       from './pages/student/SubmitTask';
 import StudentProfile   from './pages/student/StudentProfile';
+import MyPassports      from './pages/student/MyPassports';
 
 import CompanyDashboard from './pages/company/CompanyDashboard';
 import CompanyProfile   from './pages/company/CompanyProfile';
@@ -21,20 +22,28 @@ import TaskResults      from './pages/company/TaskResults';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import PassportPage   from './pages/passport/PassportPage';
 
+// Routes where the Navbar should not be shown
+const NO_NAVBAR_ROUTES = ['/login', '/register'];
+
 const Guard = ({ role, children }) => (
   <ProtectedRoute role={role}>{children}</ProtectedRoute>
 );
 
 export default function App() {
+  const location = useLocation();
+  const showNavbar = !NO_NAVBAR_ROUTES.includes(location.pathname);
+
   return (
     <>
-      <Navbar />
+      {showNavbar && <Navbar />}
       <Routes>
         <Route path="/" element={<Navigate to="/login" replace />} />
 
-        {/* Public */}
+        {/* Public — no navbar */}
         <Route path="/login"    element={<Login />} />
         <Route path="/register" element={<Register />} />
+
+        {/* Public passport — no auth required, has navbar */}
         <Route path="/passport/:nanoid" element={<PassportPage />} />
 
         {/* Student */}
@@ -43,6 +52,7 @@ export default function App() {
         <Route path="/student/tasks/:id"  element={<Guard role="student"><TaskDetail /></Guard>} />
         <Route path="/student/submit/:id" element={<Guard role="student"><SubmitTask /></Guard>} />
         <Route path="/student/profile"    element={<Guard role="student"><StudentProfile /></Guard>} />
+        <Route path="/student/passports"  element={<Guard role="student"><MyPassports /></Guard>} />
 
         {/* Company */}
         <Route path="/company/dashboard"          element={<Guard role="company"><CompanyDashboard /></Guard>} />
