@@ -166,15 +166,13 @@ npm run dev     # starts on :5173
 
 ## Screenshots
 
-> Add screenshots here after deployment. Suggested shots:
-> - Login page (split panel)
-> - Student dashboard with task cards
-> - Task detail with rubric criteria
-> - Submit solution page
-> - Skill Passport page (score ring + criterion breakdown)
-> - My Passports portfolio
-> - Company leaderboard
-> - Admin approval panel
+![Login Panel](Screenshots/Login.png)
+[Company DashBoard](Screenshots/Company%20Dashboard.png)
+[Task results in company dashboard](Screenshots/Task%20_Result%20_Company_Panel.png)
+[Student Panel](Screenshots/Student_panel.png)
+[My Passport](Screenshots/Student_panel.png)
+[Admin approval panel](Screenshots/Admin.png)
+
 
 ---
 
@@ -423,6 +421,15 @@ Phase 5 — Polish (1 hour)
 
 **5. Architecture refactoring is a first-class activity.** Phase 3 was purely a refactor — no new features. Moving from inline API calls to a typed service layer + custom hooks made the codebase maintainable and consistent. Kiro treated this as a priority, not an afterthought.
 
+*5. Kiro Usage Proof*
+[1st step in kiro for effective usage requiremt](Screenshots/kiro1.png)
+
+[Q/A with kiro so that we can understand project better](Screenshots/Kiro2.png)
+
+[Technical design](Screenshots/kiro3.png)
+[SkillForge AI — Hackathon MVP Roadmap](Screenshots/kiro4.png)
+
 ---
 
 *Built with [Kiro](https://kiro.dev) — the AI development environment.*
+wh
