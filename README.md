@@ -99,12 +99,7 @@ No fake interviews. No unverifiable claims. Just proof.
 
 ## Deployment
 
-| Service | URL |
-|---|---|
-| Frontend | `https://your-frontend.vercel.app` |
-| Backend API | `https://your-backend.vercel.app/api` |
 
-> Replace with your actual Vercel deployment URLs after deploying.
 
 **Test credentials (after running seed):**
 ```
